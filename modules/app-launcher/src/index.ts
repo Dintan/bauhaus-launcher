@@ -31,38 +31,13 @@ interface AppLauncherNativeModule {
 const nativeModule =
   requireOptionalNativeModule<AppLauncherNativeModule>('AppLauncher');
 
-/**
- * Fallback app list used only when previewing outside an Android native build
- * (e.g., Expo Go or Web). On a real Android APK, PackageManager provides the live list.
- */
-const PREVIEW_MOCK_APPS: InstalledApp[] = [
-  { packageName: 'com.bbva.bbvacontigo', label: 'BBVA México' },
-  { packageName: 'com.android.calculator2', label: 'Calculator' },
-  { packageName: 'com.google.android.calendar', label: 'Calendar' },
-  { packageName: 'com.android.camera2', label: 'Camera' },
-  { packageName: 'com.google.android.deskclock', label: 'Clock' },
-  { packageName: 'com.google.android.contacts', label: 'Contacts' },
-  { packageName: 'com.google.android.gm', label: 'Gmail' },
-  { packageName: 'com.instagram.android', label: 'Instagram' },
-  { packageName: 'com.google.android.apps.maps', label: 'Maps' },
-  { packageName: 'com.google.android.apps.messaging', label: 'Messages' },
-  { packageName: 'com.google.android.dialer', label: 'Phone' },
-  { packageName: 'com.reddit.frontpage', label: 'Reddit' },
-  { packageName: 'com.android.settings', label: 'Settings' },
-  { packageName: 'com.spotify.music', label: 'Spotify' },
-  { packageName: 'org.telegram.messenger', label: 'Telegram' },
-  { packageName: 'com.whatsapp', label: 'WhatsApp' },
-  { packageName: 'com.twitter.android', label: 'X' },
-  { packageName: 'com.google.android.youtube', label: 'YouTube' },
-];
-
 export const isNativeLauncherAvailable = nativeModule != null;
 
 export async function getInstalledApps(
   forceRefresh = false,
 ): Promise<InstalledApp[]> {
   if (!nativeModule) {
-    return PREVIEW_MOCK_APPS;
+    return [];
   }
   return nativeModule.getInstalledApps(forceRefresh);
 }

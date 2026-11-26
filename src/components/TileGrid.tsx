@@ -123,6 +123,7 @@ interface TileGridProps {
   onLaunchApp: (packageName: string, label: string) => void;
   onPressClock: () => void;
   onPressRation: () => void;
+  onPressEmptyGroup: () => void;
   onLongPressTile: (groupId: string, tile: GridTile) => void;
 }
 
@@ -142,6 +143,7 @@ export const TileGrid: React.FC<TileGridProps> = ({
   onLaunchApp,
   onPressClock,
   onPressRation,
+  onPressEmptyGroup,
   onLongPressTile,
 }) => {
   const { width: windowWidth } = useWindowDimensions();
@@ -177,7 +179,6 @@ export const TileGrid: React.FC<TileGridProps> = ({
   return (
     <View style={[styles.root, { paddingHorizontal: HORIZONTAL_PADDING }]}>
       {packedGroups.map(({ group, placed, totalRows }) => {
-        if (placed.length === 0) return null;
         const containerHeight = totalRows * cellSize;
 
         return (
@@ -213,19 +214,44 @@ export const TileGrid: React.FC<TileGridProps> = ({
               </Text>
             </View>
 
-            <View
-              style={[
-                styles.gridFrame,
-                {
-                  width: actualGridWidth,
-                  height: containerHeight,
-                  borderColor: palette.border,
-                  borderTopWidth: borderWidth,
-                  borderLeftWidth: borderWidth,
-                  backgroundColor: palette.canvas,
-                },
-              ]}
-            >
+            {placed.length === 0 ? (
+              <Pressable
+                onPress={onPressEmptyGroup}
+                style={({ pressed }) => [
+                  styles.emptyGroupBox,
+                  {
+                    width: actualGridWidth,
+                    borderColor: palette.border,
+                    borderWidth,
+                    backgroundColor: pressed
+                      ? palette.surfacePressed
+                      : palette.surface,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.emptyGroupText,
+                    { color: palette.inkMuted, fontFamily: monoReg },
+                  ]}
+                >
+                  + OPEN DRAWER &amp; LONG-PRESS ANY APP TO PIN
+                </Text>
+              </Pressable>
+            ) : (
+              <View
+                style={[
+                  styles.gridFrame,
+                  {
+                    width: actualGridWidth,
+                    height: containerHeight,
+                    borderColor: palette.border,
+                    borderTopWidth: borderWidth,
+                    borderLeftWidth: borderWidth,
+                    backgroundColor: palette.canvas,
+                  },
+                ]}
+              >
               {placed.map(({ tile, col, row, colSpan, rowSpan }) => {
                 const left = col * cellSize;
                 const top = row * cellSize;
@@ -334,6 +360,7 @@ export const TileGrid: React.FC<TileGridProps> = ({
                 );
               })}
             </View>
+            )}
           </View>
         );
       })}
@@ -369,6 +396,17 @@ const styles = StyleSheet.create({
   gridFrame: {
     position: 'relative',
     borderRadius: RADIUS_ZERO,
+  },
+  emptyGroupBox: {
+    paddingVertical: 18,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: RADIUS_ZERO,
+  },
+  emptyGroupText: {
+    fontSize: 10,
+    letterSpacing: 1.1,
   },
   cellBox: {
     position: 'absolute',

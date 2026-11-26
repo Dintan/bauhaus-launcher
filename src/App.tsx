@@ -475,6 +475,7 @@ function LauncherScreen() {
             onLaunchApp={handleLaunchApp}
             onPressClock={() => void openClockApp()}
             onPressRation={() => setSettingsOpen(true)}
+            onPressEmptyGroup={() => setDrawerOpen(true)}
             onLongPressTile={handleLongPressGridTile}
           />
         </View>
@@ -496,6 +497,7 @@ function LauncherScreen() {
             onLaunchApp={handleLaunchApp}
             onPressClock={() => void openClockApp()}
             onPressRation={() => setSettingsOpen(true)}
+            onPressEmptyGroup={() => setDrawerOpen(true)}
             onLongPressTile={handleLongPressGridTile}
           />
         </View>
