@@ -40,6 +40,12 @@ interface TileActionSheetProps {
   fontsLoaded: boolean;
   onClose: () => void;
   onAddToGroup: (groupId: string, packageName: string, label: string) => void;
+  onCreateGroupAndAdd: (
+    rawLabel: string,
+    packageName: string,
+    appLabel: string,
+  ) => void;
+  onMoveToGroup: (fromGroupId: string, toGroupId: string, tileId: string) => void;
   onRemoveFromGroup: (groupId: string, tileId: string) => void;
   onResizeTile: (groupId: string, tileId: string, span: TileSpan) => void;
   onRename: (
@@ -64,6 +70,8 @@ export const TileActionSheet: React.FC<TileActionSheetProps> = ({
   fontsLoaded,
   onClose,
   onAddToGroup,
+  onCreateGroupAndAdd,
+  onMoveToGroup,
   onRemoveFromGroup,
   onResizeTile,
   onRename,
@@ -74,6 +82,7 @@ export const TileActionSheet: React.FC<TileActionSheetProps> = ({
   const [renaming, setRenaming] = useState(false);
   const [pickingGroup, setPickingGroup] = useState(false);
   const [draftName, setDraftName] = useState('');
+  const [newGroupDraft, setNewGroupDraft] = useState('');
 
   const displayBold = fontsLoaded ? FONTS.displayBold : FONTS.fallbackDisplay;
   const monoFont = fontsLoaded ? FONTS.monoSemiBold : FONTS.fallbackMono;
@@ -83,6 +92,7 @@ export const TileActionSheet: React.FC<TileActionSheetProps> = ({
     setRenaming(false);
     setPickingGroup(false);
     setDraftName(target?.displayLabel ?? '');
+    setNewGroupDraft('');
   }, [target]);
 
   if (!target) return null;
@@ -216,7 +226,7 @@ export const TileActionSheet: React.FC<TileActionSheetProps> = ({
               </View>
             ) : null}
 
-            {/* Add to Group (Drawer Apps) */}
+            {/* Add to Group (Drawer Apps) or Move to Group (Grid Tiles) */}
             {packageName && target.source === 'drawer' ? (
               <>
                 <Pressable
@@ -276,6 +286,113 @@ export const TileActionSheet: React.FC<TileActionSheetProps> = ({
                         </Text>
                       </Pressable>
                     ))}
+                    <View style={styles.inlineNewGroup}>
+                      <TextInput
+                        value={newGroupDraft}
+                        onChangeText={setNewGroupDraft}
+                        placeholder="NEW GROUP NAME..."
+                        placeholderTextColor={palette.inkMuted}
+                        autoCapitalize="characters"
+                        style={[
+                          styles.renameInput,
+                          {
+                            color: palette.ink,
+                            borderColor: palette.border,
+                            borderWidth,
+                            backgroundColor: palette.canvas,
+                            fontFamily: monoFont,
+                          },
+                        ]}
+                      />
+                      <Pressable
+                        onPress={() => {
+                          if (!newGroupDraft.trim()) return;
+                          onCreateGroupAndAdd(
+                            newGroupDraft.trim(),
+                            packageName,
+                            target.displayLabel,
+                          );
+                          onClose();
+                        }}
+                        style={[
+                          styles.saveBtn,
+                          { backgroundColor: accent.hex },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.saveBtnText,
+                            { color: accent.onAccent, fontFamily: monoFont },
+                          ]}
+                        >
+                          + NEW
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ) : null}
+              </>
+            ) : target.source === 'grid' && groups.length > 1 ? (
+              <>
+                <Pressable
+                  onPress={() => setPickingGroup((v) => !v)}
+                  style={[
+                    styles.actionRow,
+                    {
+                      borderBottomWidth: borderWidth,
+                      borderColor: palette.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.actionLabel,
+                      { color: palette.ink, fontFamily: monoFont },
+                    ]}
+                  >
+                    MOVE TO GROUP
+                  </Text>
+                  <Text
+                    style={[
+                      styles.actionMeta,
+                      { color: palette.inkMuted, fontFamily: monoReg },
+                    ]}
+                  >
+                    {pickingGroup ? '▲' : '▼'}
+                  </Text>
+                </Pressable>
+                {pickingGroup ? (
+                  <View
+                    style={[
+                      styles.subList,
+                      {
+                        borderBottomWidth: borderWidth,
+                        borderColor: palette.border,
+                        backgroundColor: palette.surface,
+                      },
+                    ]}
+                  >
+                    {groups
+                      .filter((g) => g.id !== target.groupId)
+                      .map((g) => (
+                        <Pressable
+                          key={g.id}
+                          onPress={() => {
+                            onMoveToGroup(target.groupId, g.id, target.tile.id);
+                            onClose();
+                          }}
+                          style={styles.subItem}
+                        >
+                          <Text
+                            style={[
+                              styles.subItemText,
+                              { color: palette.ink, fontFamily: monoReg },
+                            ]}
+                          >
+                            → {g.indexLabel}
+                          </Text>
+                        </Pressable>
+                      ))}
                   </View>
                 ) : null}
               </>
@@ -545,6 +662,12 @@ const styles = StyleSheet.create({
   subItemText: {
     fontSize: 12,
     letterSpacing: 1,
+  },
+  inlineNewGroup: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingTop: 8,
+    paddingBottom: 6,
   },
   renameBox: {
     flexDirection: 'row',

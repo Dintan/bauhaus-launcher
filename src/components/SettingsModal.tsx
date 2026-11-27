@@ -5,6 +5,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -30,6 +31,7 @@ interface SettingsModalProps {
   onClose: () => void;
   onUpdateConfig: (updater: (prev: LauncherConfig) => LauncherConfig) => void;
   onReplaceConfig: (next: LauncherConfig) => void;
+  onCreateGroup: (rawLabel: string) => string;
   onOpenDefaultHomeSettings: () => void;
 }
 
@@ -50,12 +52,56 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   onUpdateConfig,
   onReplaceConfig,
+  onCreateGroup,
   onOpenDefaultHomeSettings,
 }) => {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [newGroupDraft, setNewGroupDraft] = useState('');
+  const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
+  const [editGroupDraft, setEditGroupDraft] = useState('');
 
   const monoFont = fontsLoaded ? FONTS.monoSemiBold : FONTS.fallbackMono;
   const monoReg = fontsLoaded ? FONTS.monoRegular : FONTS.fallbackMono;
+
+  const handleAddGroup = () => {
+    const trimmed = newGroupDraft.trim();
+    if (!trimmed) return;
+    onCreateGroup(trimmed);
+    setNewGroupDraft('');
+  };
+
+  const handleMoveGroup = (index: number, delta: -1 | 1) => {
+    const targetIdx = index + delta;
+    if (targetIdx < 0 || targetIdx >= config.groups.length) return;
+    onUpdateConfig((prev) => {
+      const next = [...prev.groups];
+      const [moved] = next.splice(index, 1);
+      next.splice(targetIdx, 0, moved);
+      return { ...prev, groups: next };
+    });
+  };
+
+  const handleDeleteGroup = (groupId: string) => {
+    if (config.groups.length <= 1) return;
+    onUpdateConfig((prev) => ({
+      ...prev,
+      groups: prev.groups.filter((g) => g.id !== groupId),
+    }));
+  };
+
+  const handleSaveGroupRename = (groupId: string) => {
+    const trimmed = editGroupDraft.trim().toUpperCase();
+    if (trimmed) {
+      onUpdateConfig((prev) => ({
+        ...prev,
+        groups: prev.groups.map((g) =>
+          g.id === groupId ? { ...g, indexLabel: trimmed } : g,
+        ),
+      }));
+    }
+    setEditingGroupId(null);
+    setEditGroupDraft('');
+  };
 
   const handleExport = async () => {
     const res = await exportConfigJson(config);
@@ -123,6 +169,198 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </View>
 
         <ScrollView contentContainerStyle={styles.content}>
+          {/* Groups Manager */}
+          <View style={styles.block}>
+            <Text
+              style={[
+                styles.label,
+                { color: palette.inkMuted, fontFamily: monoReg },
+              ]}
+            >
+              00 / GROUPS ({config.groups.length})
+            </Text>
+            <View style={styles.row}>
+              <TextInput
+                value={newGroupDraft}
+                onChangeText={setNewGroupDraft}
+                placeholder="NEW GROUP NAME (E.G. MEDIA)"
+                placeholderTextColor={palette.inkMuted}
+                autoCapitalize="characters"
+                returnKeyType="done"
+                onSubmitEditing={handleAddGroup}
+                style={[
+                  styles.groupInput,
+                  {
+                    color: palette.ink,
+                    borderColor: palette.border,
+                    borderWidth,
+                    backgroundColor: palette.surface,
+                    fontFamily: monoFont,
+                  },
+                ]}
+              />
+              <Pressable
+                onPress={handleAddGroup}
+                style={[
+                  styles.addGroupBtn,
+                  {
+                    backgroundColor: accent.hex,
+                    borderColor: accent.hex,
+                    borderWidth,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.optionText,
+                    { color: accent.onAccent, fontFamily: monoFont },
+                  ]}
+                >
+                  + ADD
+                </Text>
+              </Pressable>
+            </View>
+
+            {config.groups.map((group, idx) => {
+              const isEditing = editingGroupId === group.id;
+              return (
+                <View
+                  key={group.id}
+                  style={[
+                    styles.groupRow,
+                    {
+                      borderColor: palette.border,
+                      borderWidth,
+                      backgroundColor: palette.surface,
+                    },
+                  ]}
+                >
+                  {isEditing ? (
+                    <TextInput
+                      value={editGroupDraft}
+                      onChangeText={setEditGroupDraft}
+                      autoFocus
+                      autoCapitalize="characters"
+                      returnKeyType="done"
+                      onSubmitEditing={() => handleSaveGroupRename(group.id)}
+                      style={[
+                        styles.inlineGroupInput,
+                        { color: palette.ink, fontFamily: monoFont },
+                      ]}
+                    />
+                  ) : (
+                    <Pressable
+                      onPress={() => {
+                        setEditingGroupId(group.id);
+                        setEditGroupDraft(group.indexLabel);
+                      }}
+                      style={styles.groupNameTouch}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.optionText,
+                          { color: palette.ink, fontFamily: monoFont },
+                        ]}
+                      >
+                        {group.indexLabel} [{group.tiles.length}]
+                      </Text>
+                    </Pressable>
+                  )}
+
+                  {isEditing ? (
+                    <Pressable
+                      onPress={() => handleSaveGroupRename(group.id)}
+                      style={[
+                        styles.smallCtrlBtn,
+                        {
+                          borderLeftWidth: borderWidth,
+                          borderColor: palette.border,
+                          backgroundColor: accent.hex,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.optionText,
+                          { color: accent.onAccent, fontFamily: monoFont },
+                        ]}
+                      >
+                        OK
+                      </Text>
+                    </Pressable>
+                  ) : (
+                    <>
+                      <Pressable
+                        disabled={idx === 0}
+                        onPress={() => handleMoveGroup(idx, -1)}
+                        style={[
+                          styles.smallCtrlBtn,
+                          {
+                            borderLeftWidth: borderWidth,
+                            borderColor: palette.border,
+                            opacity: idx === 0 ? 0.3 : 1,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.optionText,
+                            { color: palette.ink, fontFamily: monoFont },
+                          ]}
+                        >
+                          ▲
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        disabled={idx === config.groups.length - 1}
+                        onPress={() => handleMoveGroup(idx, 1)}
+                        style={[
+                          styles.smallCtrlBtn,
+                          {
+                            borderLeftWidth: borderWidth,
+                            borderColor: palette.border,
+                            opacity: idx === config.groups.length - 1 ? 0.3 : 1,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.optionText,
+                            { color: palette.ink, fontFamily: monoFont },
+                          ]}
+                        >
+                          ▼
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        disabled={config.groups.length <= 1}
+                        onPress={() => handleDeleteGroup(group.id)}
+                        style={[
+                          styles.smallCtrlBtn,
+                          {
+                            borderLeftWidth: borderWidth,
+                            borderColor: palette.border,
+                            opacity: config.groups.length <= 1 ? 0.3 : 1,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.optionText,
+                            { color: accent.hex, fontFamily: monoFont },
+                          ]}
+                        >
+                          ×
+                        </Text>
+                      </Pressable>
+                    </>
+                  )}
+                </View>
+              );
+            })}
+          </View>
+
           {/* Palette */}
           <View style={styles.block}>
             <Text
@@ -583,5 +821,45 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 16,
     marginTop: 4,
+  },
+  groupInput: {
+    flex: 1,
+    height: 44,
+    paddingHorizontal: 10,
+    fontSize: 11,
+    letterSpacing: 1,
+    borderRadius: RADIUS_ZERO,
+  },
+  addGroupBtn: {
+    height: 44,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: RADIUS_ZERO,
+  },
+  groupRow: {
+    height: 42,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: RADIUS_ZERO,
+  },
+  groupNameTouch: {
+    flex: 1,
+    height: '100%',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+  },
+  inlineGroupInput: {
+    flex: 1,
+    height: '100%',
+    paddingHorizontal: 10,
+    fontSize: 11,
+    letterSpacing: 1,
+  },
+  smallCtrlBtn: {
+    width: 38,
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

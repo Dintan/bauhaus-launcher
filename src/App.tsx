@@ -7,6 +7,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -91,6 +92,8 @@ function LauncherScreen() {
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [addingHomeGroup, setAddingHomeGroup] = useState(false);
+  const [homeGroupDraft, setHomeGroupDraft] = useState('');
   const [actionTarget, setActionTarget] = useState<ActionTarget | null>(null);
   const [pendingRation, setPendingRation] =
     useState<PendingRationLaunch | null>(null);
@@ -242,6 +245,79 @@ function LauncherScreen() {
       });
     },
     [config.customAliases, installedAppMap],
+  );
+
+  const handleCreateGroup = useCallback((rawLabel: string): string => {
+    const newId = `grp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const cleaned = rawLabel.trim().toUpperCase();
+    setConfig((prev) => {
+      const nextNum = String(prev.groups.length).padStart(2, '0');
+      const indexLabel = cleaned.includes('/')
+        ? cleaned
+        : `${nextNum} / ${cleaned}`;
+      return {
+        ...prev,
+        groups: [...prev.groups, { id: newId, indexLabel, tiles: [] }],
+      };
+    });
+    return newId;
+  }, []);
+
+  const handleCreateGroupAndAdd = useCallback(
+    (rawLabel: string, packageName: string, appLabel: string) => {
+      const newId = `grp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const cleaned = rawLabel.trim().toUpperCase();
+      setConfig((prev) => {
+        const nextNum = String(prev.groups.length).padStart(2, '0');
+        const indexLabel = cleaned.includes('/')
+          ? cleaned
+          : `${nextNum} / ${cleaned}`;
+        return {
+          ...prev,
+          groups: [
+            ...prev.groups,
+            {
+              id: newId,
+              indexLabel,
+              tiles: [
+                {
+                  kind: 'app',
+                  id: `app-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                  packageName,
+                  labelOverride: appLabel,
+                  span: '1x1',
+                },
+              ],
+            },
+          ],
+        };
+      });
+    },
+    [],
+  );
+
+  const handleMoveToGroup = useCallback(
+    (fromGroupId: string, toGroupId: string, tileId: string) => {
+      if (fromGroupId === toGroupId) return;
+      setConfig((prev) => {
+        const source = prev.groups.find((g) => g.id === fromGroupId);
+        const tile = source?.tiles.find((t) => t.id === tileId);
+        if (!tile) return prev;
+        return {
+          ...prev,
+          groups: prev.groups.map((g) => {
+            if (g.id === fromGroupId) {
+              return { ...g, tiles: g.tiles.filter((t) => t.id !== tileId) };
+            }
+            if (g.id === toGroupId) {
+              return { ...g, tiles: [...g.tiles, tile] };
+            }
+            return g;
+          }),
+        };
+      });
+    },
+    [],
   );
 
   const handleAddToGroup = useCallback(
@@ -500,6 +576,108 @@ function LauncherScreen() {
             onPressEmptyGroup={() => setDrawerOpen(true)}
             onLongPressTile={handleLongPressGridTile}
           />
+
+          {/* Quick Inline Group Creator on Home Screen */}
+          <View style={styles.newGroupWrap}>
+            {addingHomeGroup ? (
+              <View style={styles.newGroupForm}>
+                <TextInput
+                  value={homeGroupDraft}
+                  onChangeText={setHomeGroupDraft}
+                  autoFocus
+                  placeholder="GROUP NAME (E.G. FINANCE)"
+                  placeholderTextColor={palette.inkMuted}
+                  autoCapitalize="characters"
+                  returnKeyType="done"
+                  onSubmitEditing={() => {
+                    if (homeGroupDraft.trim()) {
+                      handleCreateGroup(homeGroupDraft);
+                    }
+                    setHomeGroupDraft('');
+                    setAddingHomeGroup(false);
+                  }}
+                  style={[
+                    styles.newGroupInput,
+                    {
+                      color: palette.ink,
+                      borderColor: palette.border,
+                      borderWidth,
+                      backgroundColor: palette.surface,
+                      fontFamily: monoFont,
+                    },
+                  ]}
+                />
+                <Pressable
+                  onPress={() => {
+                    if (homeGroupDraft.trim()) {
+                      handleCreateGroup(homeGroupDraft);
+                    }
+                    setHomeGroupDraft('');
+                    setAddingHomeGroup(false);
+                  }}
+                  style={[
+                    styles.newGroupAction,
+                    { backgroundColor: accent.hex },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.newGroupActionText,
+                      { color: accent.onAccent, fontFamily: monoFont },
+                    ]}
+                  >
+                    ADD
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    setHomeGroupDraft('');
+                    setAddingHomeGroup(false);
+                  }}
+                  style={[
+                    styles.newGroupAction,
+                    {
+                      borderColor: palette.border,
+                      borderWidth,
+                      backgroundColor: palette.surface,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.newGroupActionText,
+                      { color: palette.inkMuted, fontFamily: monoFont },
+                    ]}
+                  >
+                    ×
+                  </Text>
+                </Pressable>
+              </View>
+            ) : (
+              <Pressable
+                onPress={() => setAddingHomeGroup(true)}
+                style={({ pressed }) => [
+                  styles.newGroupBtn,
+                  {
+                    borderColor: palette.border,
+                    borderWidth,
+                    backgroundColor: pressed
+                      ? palette.surfacePressed
+                      : palette.canvas,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.newGroupBtnText,
+                    { color: palette.inkMuted, fontFamily: monoReg },
+                  ]}
+                >
+                  + NEW GROUP
+                </Text>
+              </Pressable>
+            )}
+          </View>
         </View>
       </ScrollView>
 
@@ -597,6 +775,8 @@ function LauncherScreen() {
         fontsLoaded={fontsLoaded}
         onClose={() => setActionTarget(null)}
         onAddToGroup={handleAddToGroup}
+        onCreateGroupAndAdd={handleCreateGroupAndAdd}
+        onMoveToGroup={handleMoveToGroup}
         onRemoveFromGroup={handleRemoveFromGroup}
         onResizeTile={handleResizeTile}
         onRename={handleRename}
@@ -617,6 +797,7 @@ function LauncherScreen() {
         onClose={() => setSettingsOpen(false)}
         onUpdateConfig={setConfig}
         onReplaceConfig={setConfig}
+        onCreateGroup={handleCreateGroup}
         onOpenDefaultHomeSettings={() => void openDefaultLauncherSettings()}
       />
     </SafeAreaView>
@@ -698,5 +879,42 @@ const styles = StyleSheet.create({
     fontSize: 11,
     letterSpacing: 1,
     fontVariant: ['tabular-nums'],
+  },
+  newGroupWrap: {
+    paddingHorizontal: 12,
+    marginBottom: 8,
+  },
+  newGroupBtn: {
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: RADIUS_ZERO,
+  },
+  newGroupBtnText: {
+    fontSize: 10,
+    letterSpacing: 1.4,
+  },
+  newGroupForm: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  newGroupInput: {
+    flex: 1,
+    height: 40,
+    paddingHorizontal: 10,
+    fontSize: 11,
+    letterSpacing: 1,
+    borderRadius: RADIUS_ZERO,
+  },
+  newGroupAction: {
+    height: 40,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: RADIUS_ZERO,
+  },
+  newGroupActionText: {
+    fontSize: 11,
+    letterSpacing: 1.2,
   },
 });
