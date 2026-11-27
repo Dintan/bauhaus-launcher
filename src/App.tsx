@@ -213,9 +213,15 @@ function LauncherScreen() {
   );
 
   const handleLaunchApp = useCallback(
-    (packageName: string, label: string) => {
+    (packageName: string, label: string, fromModal = false) => {
       if (rationedSet.has(packageName)) {
-        setPendingRation({ packageName, label });
+        if (fromModal) {
+          setTimeout(() => {
+            setPendingRation({ packageName, label });
+          }, 120);
+        } else {
+          setPendingRation({ packageName, label });
+        }
         return;
       }
       void launchApp(packageName);
@@ -223,11 +229,12 @@ function LauncherScreen() {
     [rationedSet],
   );
 
-  const handleProceedRation = useCallback(() => {
+  const handleProceedRation = useCallback(async () => {
     if (!pendingRation) return;
     const { packageName } = pendingRation;
     setPendingRation(null);
-    void recordRationLaunch(packageName).then(setRationLog);
+    const nextLog = await recordRationLaunch(packageName);
+    setRationLog(nextLog);
     void launchApp(packageName);
   }, [pendingRation]);
 
@@ -789,7 +796,7 @@ function LauncherScreen() {
         borderWidth={borderWidth}
         fontsLoaded={fontsLoaded}
         onClose={() => setDrawerOpen(false)}
-        onLaunchApp={handleLaunchApp}
+        onLaunchApp={(pkg, label) => handleLaunchApp(pkg, label, true)}
         onLongPressApp={(app, displayLabel) => {
           setDrawerOpen(false);
           setTimeout(() => {
@@ -815,7 +822,7 @@ function LauncherScreen() {
         accent={accent}
         fontsLoaded={fontsLoaded}
         onCancel={() => setPendingRation(null)}
-        onProceed={handleProceedRation}
+        onProceed={() => void handleProceedRation()}
       />
 
       {/* 0dp-Radius Long-Press Action Sheet */}
