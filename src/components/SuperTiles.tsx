@@ -92,6 +92,7 @@ export const SuperTileView: React.FC<SuperTileProps> = ({
 
     return (
       <Pressable
+        delayLongPress={320}
         onPress={onPressClock}
         onLongPress={onLongPress}
         style={({ pressed }) => [
@@ -164,6 +165,7 @@ export const SuperTileView: React.FC<SuperTileProps> = ({
 
     return (
       <Pressable
+        delayLongPress={320}
         onLongPress={onLongPress}
         style={({ pressed }) => [
           styles.tileFill,
@@ -226,6 +228,7 @@ export const SuperTileView: React.FC<SuperTileProps> = ({
   const elevated = rationSummary.todayCount >= 5;
   return (
     <Pressable
+      delayLongPress={320}
       onPress={onPressRation}
       onLongPress={onLongPress}
       style={({ pressed }) => [

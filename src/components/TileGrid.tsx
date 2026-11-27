@@ -6,7 +6,11 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import type { BatteryState, InstalledApp } from '../../modules/app-launcher/src';
+import {
+  type BatteryState,
+  type InstalledApp,
+  triggerClockTickHaptic,
+} from '../../modules/app-launcher/src';
 import type {
   AppTile,
   GridTile,
@@ -124,6 +128,7 @@ interface TileGridProps {
   onPressClock: () => void;
   onPressRation: () => void;
   onPressEmptyGroup: () => void;
+  onPressEditGroup: (groupId: string) => void;
   onLongPressTile: (groupId: string, tile: GridTile) => void;
 }
 
@@ -144,6 +149,7 @@ export const TileGrid: React.FC<TileGridProps> = ({
   onPressClock,
   onPressRation,
   onPressEmptyGroup,
+  onPressEditGroup,
   onLongPressTile,
 }) => {
   const { width: windowWidth } = useWindowDimensions();
@@ -204,14 +210,36 @@ export const TileGrid: React.FC<TileGridProps> = ({
               >
                 {group.indexLabel}
               </Text>
-              <Text
-                style={[
-                  styles.groupCountText,
-                  { color: palette.inkMuted, fontFamily: monoReg },
-                ]}
-              >
-                [{String(placed.length).padStart(2, '0')}]
-              </Text>
+              <View style={styles.groupHeaderRight}>
+                <Text
+                  style={[
+                    styles.groupCountText,
+                    { color: palette.inkMuted, fontFamily: monoReg },
+                  ]}
+                >
+                  [{String(placed.length).padStart(2, '0')}]
+                </Text>
+                <Pressable
+                  onPress={() => onPressEditGroup(group.id)}
+                  hitSlop={8}
+                  style={[
+                    styles.editGroupBtn,
+                    {
+                      borderColor: palette.border,
+                      borderWidth,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.editGroupBtnText,
+                      { color: palette.inkMuted, fontFamily: monoFont },
+                    ]}
+                  >
+                    EDIT
+                  </Text>
+                </Pressable>
+              </View>
             </View>
 
             {placed.length === 0 ? (
@@ -305,8 +333,12 @@ export const TileGrid: React.FC<TileGridProps> = ({
                 return (
                   <Pressable
                     key={tile.id}
+                    delayLongPress={320}
                     onPress={() => onLaunchApp(tile.packageName, label)}
-                    onLongPress={() => onLongPressTile(group.id, tile)}
+                    onLongPress={() => {
+                      triggerClockTickHaptic();
+                      onLongPressTile(group.id, tile);
+                    }}
                     style={({ pressed }) => [
                       styles.cellBox,
                       styles.appTile,
@@ -392,6 +424,20 @@ const styles = StyleSheet.create({
     fontSize: TYPE_SCALE.groupIndex,
     letterSpacing: 0.8,
     fontVariant: ['tabular-nums'],
+  },
+  groupHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  editGroupBtn: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: RADIUS_ZERO,
+  },
+  editGroupBtnText: {
+    fontSize: 9,
+    letterSpacing: 1,
   },
   gridFrame: {
     position: 'relative',

@@ -36,6 +36,7 @@ import {
   subscribeTimeTick,
 } from '../modules/app-launcher/src';
 import { AppDrawer } from './components/AppDrawer';
+import { GroupEditModal } from './components/GroupEditModal';
 import { RationPauseOverlay } from './components/RationPauseOverlay';
 import { SettingsModal } from './components/SettingsModal';
 import {
@@ -94,6 +95,7 @@ function LauncherScreen() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [addingHomeGroup, setAddingHomeGroup] = useState(false);
   const [homeGroupDraft, setHomeGroupDraft] = useState('');
+  const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
   const [actionTarget, setActionTarget] = useState<ActionTarget | null>(null);
   const [pendingRation, setPendingRation] =
     useState<PendingRationLaunch | null>(null);
@@ -168,6 +170,10 @@ function LauncherScreen() {
         setPendingRation(null);
         return true;
       }
+      if (editingGroupId) {
+        setEditingGroupId(null);
+        return true;
+      }
       if (actionTarget) {
         setActionTarget(null);
         return true;
@@ -183,7 +189,7 @@ function LauncherScreen() {
       return true;
     });
     return () => sub.remove();
-  }, [pendingRation, actionTarget, settingsOpen, drawerOpen]);
+  }, [pendingRation, editingGroupId, actionTarget, settingsOpen, drawerOpen]);
 
   const installedAppMap = useMemo(() => {
     const map = new Map<string, InstalledApp>();
@@ -316,6 +322,56 @@ function LauncherScreen() {
           }),
         };
       });
+    },
+    [],
+  );
+
+  const handleRenameGroup = useCallback((groupId: string, newLabel: string) => {
+    const trimmed = newLabel.trim().toUpperCase();
+    if (!trimmed) return;
+    setConfig((prev) => ({
+      ...prev,
+      groups: prev.groups.map((g) =>
+        g.id === groupId ? { ...g, indexLabel: trimmed } : g,
+      ),
+    }));
+  }, []);
+
+  const handleMoveGroup = useCallback((groupIndex: number, delta: -1 | 1) => {
+    setConfig((prev) => {
+      const targetIdx = groupIndex + delta;
+      if (targetIdx < 0 || targetIdx >= prev.groups.length) return prev;
+      const next = [...prev.groups];
+      const [moved] = next.splice(groupIndex, 1);
+      next.splice(targetIdx, 0, moved);
+      return { ...prev, groups: next };
+    });
+  }, []);
+
+  const handleDeleteGroup = useCallback((groupId: string) => {
+    setConfig((prev) => {
+      if (prev.groups.length <= 1) return prev;
+      return {
+        ...prev,
+        groups: prev.groups.filter((g) => g.id !== groupId),
+      };
+    });
+  }, []);
+
+  const handleReorderTile = useCallback(
+    (groupId: string, tileIndex: number, delta: -1 | 1) => {
+      setConfig((prev) => ({
+        ...prev,
+        groups: prev.groups.map((g) => {
+          if (g.id !== groupId) return g;
+          const targetIdx = tileIndex + delta;
+          if (targetIdx < 0 || targetIdx >= g.tiles.length) return g;
+          const nextTiles = [...g.tiles];
+          const [moved] = nextTiles.splice(tileIndex, 1);
+          nextTiles.splice(targetIdx, 0, moved);
+          return { ...g, tiles: nextTiles };
+        }),
+      }));
     },
     [],
   );
@@ -552,6 +608,7 @@ function LauncherScreen() {
             onPressClock={() => void openClockApp()}
             onPressRation={() => setSettingsOpen(true)}
             onPressEmptyGroup={() => setDrawerOpen(true)}
+            onPressEditGroup={(gid) => setEditingGroupId(gid)}
             onLongPressTile={handleLongPressGridTile}
           />
         </View>
@@ -574,6 +631,7 @@ function LauncherScreen() {
             onPressClock={() => void openClockApp()}
             onPressRation={() => setSettingsOpen(true)}
             onPressEmptyGroup={() => setDrawerOpen(true)}
+            onPressEditGroup={(gid) => setEditingGroupId(gid)}
             onLongPressTile={handleLongPressGridTile}
           />
 
@@ -739,11 +797,13 @@ function LauncherScreen() {
         onLaunchApp={handleLaunchApp}
         onLongPressApp={(app, displayLabel) => {
           setDrawerOpen(false);
-          setActionTarget({
-            source: 'drawer',
-            packageName: app.packageName,
-            displayLabel,
-          });
+          setTimeout(() => {
+            setActionTarget({
+              source: 'drawer',
+              packageName: app.packageName,
+              displayLabel,
+            });
+          }, 120);
         }}
       />
 
@@ -783,6 +843,35 @@ function LauncherScreen() {
         onToggleHidden={handleToggleHidden}
         onToggleRation={handleToggleRation}
         onOpenAppInfo={(pkg) => void openAppInfo(pkg)}
+      />
+
+      {/* Direct Group & Tile Editor Modal */}
+      <GroupEditModal
+        group={
+          editingGroupId
+            ? (config.groups.find((g) => g.id === editingGroupId) ?? null)
+            : null
+        }
+        groupIndex={
+          editingGroupId
+            ? config.groups.findIndex((g) => g.id === editingGroupId)
+            : -1
+        }
+        totalGroups={config.groups.length}
+        installedAppMap={installedAppMap}
+        customAliases={config.customAliases}
+        palette={palette}
+        accent={accent}
+        borderWidth={borderWidth}
+        fontsLoaded={fontsLoaded}
+        onClose={() => setEditingGroupId(null)}
+        onRenameGroup={handleRenameGroup}
+        onMoveGroup={handleMoveGroup}
+        onDeleteGroup={handleDeleteGroup}
+        onResizeTile={handleResizeTile}
+        onReorderTile={handleReorderTile}
+        onRemoveTile={handleRemoveFromGroup}
+        onEditTileDetails={handleLongPressGridTile}
       />
 
       {/* System Settings & JSON Export / Import */}
