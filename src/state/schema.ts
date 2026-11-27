@@ -1,6 +1,6 @@
 export type PaletteId = 'concrete-dark' | 'bauhaus-paper';
 export type AccentId = 'bauhaus-red' | 'signal-yellow' | 'cobalt-blue';
-export type TileSpan = '1x1' | '2x1' | '2x2';
+export type TileSpan = '1x1' | '2x1' | '4x1' | '2x2';
 export type SuperTileType = 'clock' | 'battery' | 'ration-counter';
 
 export interface AppTile {
@@ -50,7 +50,7 @@ const VALID_ACCENTS = new Set<AccentId>([
   'signal-yellow',
   'cobalt-blue',
 ]);
-const VALID_SPANS = new Set<TileSpan>(['1x1', '2x1', '2x2']);
+const VALID_SPANS = new Set<TileSpan>(['1x1', '2x1', '4x1', '2x2']);
 const VALID_SUPERTILES = new Set<SuperTileType>([
   'clock',
   'battery',
@@ -195,7 +195,7 @@ export function validateLauncherConfig(
           typeof rawTile.span !== 'string' ||
           !VALID_SPANS.has(rawTile.span as TileSpan)
         ) {
-          errors.push(`${prefix}.span must be "1x1", "2x1", or "2x2".`);
+          errors.push(`${prefix}.span must be "1x1", "2x1", "4x1", or "2x2".`);
         }
 
         if (rawTile.kind === 'app') {

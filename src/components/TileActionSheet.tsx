@@ -57,7 +57,7 @@ interface TileActionSheetProps {
   onOpenAppInfo: (packageName: string) => void;
 }
 
-const SPANS: TileSpan[] = ['1x1', '2x1', '2x2'];
+const SPANS: TileSpan[] = ['1x1', '2x1', '4x1', '2x2'];
 
 export const TileActionSheet: React.FC<TileActionSheetProps> = ({
   target,

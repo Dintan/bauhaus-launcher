@@ -17,7 +17,7 @@ import {
   RADIUS_ZERO,
 } from '../theme/tokens';
 
-const SPANS: TileSpan[] = ['1x1', '2x1', '2x2'];
+const SPANS: TileSpan[] = ['1x1', '2x1', '4x1', '2x2'];
 
 interface GroupEditModalProps {
   group: TileGroup | null;

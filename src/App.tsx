@@ -454,13 +454,8 @@ function LauncherScreen() {
     }
 
     if (target.tile.kind === 'app') {
-      const pkg = target.tile.packageName;
       setConfig((prev) => ({
         ...prev,
-        customAliases: {
-          ...prev.customAliases,
-          [pkg]: trimmed,
-        },
         groups: prev.groups.map((g) =>
           g.id === target.groupId
             ? {

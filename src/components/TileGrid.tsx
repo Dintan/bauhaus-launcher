@@ -45,6 +45,8 @@ function getSpanDimensions(span: TileSpan): {
   switch (span) {
     case '2x2':
       return { colSpan: 2, rowSpan: 2 };
+    case '4x1':
+      return { colSpan: 4, rowSpan: 1 };
     case '2x1':
       return { colSpan: 2, rowSpan: 1 };
     case '1x1':
@@ -324,7 +326,7 @@ export const TileGrid: React.FC<TileGridProps> = ({
                 const label = resolveAppLabel(tile);
                 const isRationed = rationedSet.has(tile.packageName);
                 const fontSize =
-                  tile.span === '2x2'
+                  tile.span === '2x2' || tile.span === '4x1'
                     ? TYPE_SCALE.tileLabelLarge
                     : tile.span === '2x1'
                       ? TYPE_SCALE.tileLabelMedium
