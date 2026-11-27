@@ -17,7 +17,10 @@ import type {
   TileGroup,
   TileSpan,
 } from '../state/schema';
-import type { RationSummary } from '../state/storage';
+import {
+  getGroupTodayCount,
+  type RationSummary,
+} from '../state/storage';
 import {
   type AccentTokens,
   FONTS,
@@ -118,6 +121,8 @@ interface TileGridProps {
   installedAppMap: Map<string, InstalledApp>;
   customAliases: Record<string, string>;
   rationedSet: Set<string>;
+  appDailyLimits: Record<string, number>;
+  groupDailyLimits: Record<string, number>;
   now: Date;
   clock24h: boolean;
   battery: BatteryState;
@@ -139,6 +144,8 @@ export const TileGrid: React.FC<TileGridProps> = ({
   installedAppMap,
   customAliases,
   rationedSet,
+  appDailyLimits,
+  groupDailyLimits,
   now,
   clock24h,
   battery,
@@ -188,6 +195,13 @@ export const TileGrid: React.FC<TileGridProps> = ({
     <View style={[styles.root, { paddingHorizontal: HORIZONTAL_PADDING }]}>
       {packedGroups.map(({ group, placed, totalRows }) => {
         const containerHeight = totalRows * cellSize;
+        const groupLimit = groupDailyLimits[group.id];
+        const groupUsed =
+          groupLimit !== undefined
+            ? getGroupTodayCount(group, rationSummary.todayByPackage)
+            : 0;
+        const isGroupLocked =
+          groupLimit !== undefined && groupUsed >= groupLimit;
 
         return (
           <View key={group.id} style={styles.groupBlock}>
@@ -213,14 +227,30 @@ export const TileGrid: React.FC<TileGridProps> = ({
                 {group.indexLabel}
               </Text>
               <View style={styles.groupHeaderRight}>
-                <Text
-                  style={[
-                    styles.groupCountText,
-                    { color: palette.inkMuted, fontFamily: monoReg },
-                  ]}
-                >
-                  [{String(placed.length).padStart(2, '0')}]
-                </Text>
+                {groupLimit !== undefined ? (
+                  <Text
+                    style={[
+                      styles.groupCountText,
+                      {
+                        color: isGroupLocked ? accent.hex : palette.inkMuted,
+                        fontFamily: monoFont,
+                      },
+                    ]}
+                  >
+                    {isGroupLocked ? 'LOCK ' : ''}[
+                    {String(groupUsed).padStart(2, '0')}/
+                    {String(groupLimit).padStart(2, '0')}]
+                  </Text>
+                ) : (
+                  <Text
+                    style={[
+                      styles.groupCountText,
+                      { color: palette.inkMuted, fontFamily: monoReg },
+                    ]}
+                  >
+                    [{String(placed.length).padStart(2, '0')}]
+                  </Text>
+                )}
                 <Pressable
                   onPress={() => onPressEditGroup(group.id)}
                   hitSlop={8}
@@ -325,6 +355,12 @@ export const TileGrid: React.FC<TileGridProps> = ({
 
                 const label = resolveAppLabel(tile);
                 const isRationed = rationedSet.has(tile.packageName);
+                const appLimit = appDailyLimits[tile.packageName];
+                const appUsed =
+                  rationSummary.todayByPackage[tile.packageName] ?? 0;
+                const isTileLocked =
+                  isGroupLocked ||
+                  (appLimit !== undefined && appUsed >= appLimit);
                 const fontSize =
                   tile.span === '2x2' || tile.span === '4x1'
                     ? TYPE_SCALE.tileLabelLarge
@@ -365,9 +401,24 @@ export const TileGrid: React.FC<TileGridProps> = ({
                           { color: palette.inkMuted, fontFamily: monoReg },
                         ]}
                       >
-                        {tile.span}
+                        {appLimit !== undefined
+                          ? `${appUsed}/${appLimit}`
+                          : tile.span}
                       </Text>
-                      {isRationed ? (
+                      {isTileLocked ? (
+                        <Text
+                          style={[
+                            styles.lockTag,
+                            {
+                              color: accent.onAccent,
+                              backgroundColor: accent.hex,
+                              fontFamily: monoFont,
+                            },
+                          ]}
+                        >
+                          LOCK
+                        </Text>
+                      ) : isRationed ? (
                         <View
                           style={[
                             styles.rationSquare,
@@ -476,6 +527,13 @@ const styles = StyleSheet.create({
   rationSquare: {
     width: 6,
     height: 6,
+    borderRadius: RADIUS_ZERO,
+  },
+  lockTag: {
+    fontSize: 8,
+    letterSpacing: 0.8,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
     borderRadius: RADIUS_ZERO,
   },
   appLabel: {

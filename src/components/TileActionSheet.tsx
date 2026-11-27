@@ -33,6 +33,7 @@ interface TileActionSheetProps {
   target: ActionTarget | null;
   groups: TileGroup[];
   isRationed: boolean;
+  appDailyLimit?: number;
   isHidden: boolean;
   palette: PaletteTokens;
   accent: AccentTokens;
@@ -54,15 +55,24 @@ interface TileActionSheetProps {
   ) => void;
   onToggleHidden: (packageName: string) => void;
   onToggleRation: (packageName: string) => void;
+  onSetAppDailyLimit: (packageName: string, limit: number | null) => void;
   onOpenAppInfo: (packageName: string) => void;
 }
 
 const SPANS: TileSpan[] = ['1x1', '2x1', '4x1', '2x2'];
+const APP_CAP_OPTIONS: Array<{ label: string; value: number | null }> = [
+  { label: 'OFF', value: null },
+  { label: '3', value: 3 },
+  { label: '5', value: 5 },
+  { label: '10', value: 10 },
+  { label: '15', value: 15 },
+];
 
 export const TileActionSheet: React.FC<TileActionSheetProps> = ({
   target,
   groups,
   isRationed,
+  appDailyLimit,
   isHidden,
   palette,
   accent,
@@ -77,6 +87,7 @@ export const TileActionSheet: React.FC<TileActionSheetProps> = ({
   onRename,
   onToggleHidden,
   onToggleRation,
+  onSetAppDailyLimit,
   onOpenAppInfo,
 }) => {
   const [renaming, setRenaming] = useState(false);
@@ -504,6 +515,67 @@ export const TileActionSheet: React.FC<TileActionSheetProps> = ({
                   {isRationed ? 'ON' : 'OFF'}
                 </Text>
               </Pressable>
+            ) : null}
+
+            {/* Per-App Daily Hard-Lock Cap */}
+            {packageName ? (
+              <View
+                style={[
+                  styles.section,
+                  {
+                    borderBottomWidth: borderWidth,
+                    borderColor: palette.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.sectionLabel,
+                    { color: palette.inkMuted, fontFamily: monoReg },
+                  ]}
+                >
+                  DAILY HARD-LOCK CAP (OPENS / DAY)
+                </Text>
+                <View style={styles.spanRow}>
+                  {APP_CAP_OPTIONS.map((opt) => {
+                    const active =
+                      opt.value === null
+                        ? appDailyLimit === undefined
+                        : appDailyLimit === opt.value;
+                    return (
+                      <Pressable
+                        key={opt.label}
+                        onPress={() => {
+                          onSetAppDailyLimit(packageName, opt.value);
+                          onClose();
+                        }}
+                        style={[
+                          styles.spanBtn,
+                          {
+                            borderColor: active ? accent.hex : palette.border,
+                            borderWidth,
+                            backgroundColor: active
+                              ? accent.hex
+                              : palette.surface,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.spanBtnText,
+                            {
+                              color: active ? accent.onAccent : palette.ink,
+                              fontFamily: monoFont,
+                            },
+                          ]}
+                        >
+                          {opt.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
             ) : null}
 
             {/* Hide / Unhide */}

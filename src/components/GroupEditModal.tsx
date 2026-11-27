@@ -18,11 +18,20 @@ import {
 } from '../theme/tokens';
 
 const SPANS: TileSpan[] = ['1x1', '2x1', '4x1', '2x2'];
+const GROUP_CAP_OPTIONS: Array<{ label: string; value: number | null }> = [
+  { label: 'OFF', value: null },
+  { label: '5', value: 5 },
+  { label: '10', value: 10 },
+  { label: '15', value: 15 },
+  { label: '20', value: 20 },
+];
 
 interface GroupEditModalProps {
   group: TileGroup | null;
   groupIndex: number;
   totalGroups: number;
+  groupDailyLimit?: number;
+  groupTodayUsed: number;
   installedAppMap: Map<string, InstalledApp>;
   customAliases: Record<string, string>;
   palette: PaletteTokens;
@@ -31,6 +40,7 @@ interface GroupEditModalProps {
   fontsLoaded: boolean;
   onClose: () => void;
   onRenameGroup: (groupId: string, newLabel: string) => void;
+  onSetGroupDailyLimit: (groupId: string, limit: number | null) => void;
   onMoveGroup: (groupIndex: number, delta: -1 | 1) => void;
   onDeleteGroup: (groupId: string) => void;
   onResizeTile: (groupId: string, tileId: string, span: TileSpan) => void;
@@ -43,6 +53,8 @@ export const GroupEditModal: React.FC<GroupEditModalProps> = ({
   group,
   groupIndex,
   totalGroups,
+  groupDailyLimit,
+  groupTodayUsed,
   installedAppMap,
   customAliases,
   palette,
@@ -51,6 +63,7 @@ export const GroupEditModal: React.FC<GroupEditModalProps> = ({
   fontsLoaded,
   onClose,
   onRenameGroup,
+  onSetGroupDailyLimit,
   onMoveGroup,
   onDeleteGroup,
   onResizeTile,
@@ -251,6 +264,56 @@ export const GroupEditModal: React.FC<GroupEditModalProps> = ({
                   DELETE
                 </Text>
               </Pressable>
+            </View>
+
+            {/* Group Daily Hard-Lock Cap */}
+            <View style={styles.section}>
+              <Text
+                style={[
+                  styles.sectionLabel,
+                  { color: palette.inkMuted, fontFamily: monoReg },
+                ]}
+              >
+                GROUP DAILY HARD-LOCK CAP (TODAY: {String(groupTodayUsed).padStart(2, '0')}
+                {groupDailyLimit !== undefined
+                  ? `/${String(groupDailyLimit).padStart(2, '0')}`
+                  : ''}
+                )
+              </Text>
+              <View style={styles.spanRow}>
+                {GROUP_CAP_OPTIONS.map((opt) => {
+                  const active =
+                    opt.value === null
+                      ? groupDailyLimit === undefined
+                      : groupDailyLimit === opt.value;
+                  return (
+                    <Pressable
+                      key={opt.label}
+                      onPress={() => onSetGroupDailyLimit(group.id, opt.value)}
+                      style={[
+                        styles.spanBtn,
+                        {
+                          borderColor: active ? accent.hex : palette.border,
+                          borderWidth,
+                          backgroundColor: active ? accent.hex : palette.surface,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.miniBtnText,
+                          {
+                            color: active ? accent.onAccent : palette.ink,
+                            fontFamily: monoFont,
+                          },
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
 
             {/* Tiles inside this group */}

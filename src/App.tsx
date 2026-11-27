@@ -51,6 +51,9 @@ import {
   type TileSpan,
 } from './state/schema';
 import {
+  evaluateLaunchQuota,
+  getGroupTodayCount,
+  getTimeUntilLocalMidnight,
   loadLauncherConfig,
   loadRationLog,
   type RationLog,
@@ -69,6 +72,10 @@ import {
 interface PendingRationLaunch {
   packageName: string;
   label: string;
+  isHardLocked: boolean;
+  lockReason?: string;
+  used: number;
+  limit?: number;
 }
 
 function LauncherScreen() {
@@ -214,19 +221,40 @@ function LauncherScreen() {
 
   const handleLaunchApp = useCallback(
     (packageName: string, label: string, fromModal = false) => {
-      if (rationedSet.has(packageName)) {
+      const freshNow = new Date();
+      const freshSummary = summarizeRationLog(rationLog, freshNow);
+      const quota = evaluateLaunchQuota(packageName, config, freshSummary);
+
+      if (quota.shouldGate) {
+        const nextPending: PendingRationLaunch = {
+          packageName,
+          label,
+          isHardLocked: quota.isLocked,
+          lockReason: quota.lockReason,
+          used: quota.used,
+          limit: quota.limit,
+        };
         if (fromModal) {
           setTimeout(() => {
-            setPendingRation({ packageName, label });
+            setPendingRation(nextPending);
           }, 120);
         } else {
-          setPendingRation({ packageName, label });
+          setPendingRation(nextPending);
         }
         return;
       }
+
+      if (quota.shouldTrackLaunch) {
+        void recordRationLaunch(packageName, freshNow).then((nextLog) => {
+          setRationLog(nextLog);
+          void launchApp(packageName);
+        });
+        return;
+      }
+
       void launchApp(packageName);
     },
-    [rationedSet],
+    [config, rationLog],
   );
 
   const handleProceedRation = useCallback(async () => {
@@ -503,6 +531,36 @@ function LauncherScreen() {
     });
   }, []);
 
+  const handleSetAppDailyLimit = useCallback(
+    (packageName: string, limit: number | null) => {
+      setConfig((prev) => {
+        const next = { ...(prev.appDailyLimits ?? {}) };
+        if (limit === null) {
+          delete next[packageName];
+        } else {
+          next[packageName] = limit;
+        }
+        return { ...prev, appDailyLimits: next };
+      });
+    },
+    [],
+  );
+
+  const handleSetGroupDailyLimit = useCallback(
+    (groupId: string, limit: number | null) => {
+      setConfig((prev) => {
+        const next = { ...(prev.groupDailyLimits ?? {}) };
+        if (limit === null) {
+          delete next[groupId];
+        } else {
+          next[groupId] = limit;
+        }
+        return { ...prev, groupDailyLimits: next };
+      });
+    },
+    [],
+  );
+
   // Swipe-up gesture on the bottom dock bar opens the Universal App Drawer
   const swipeUpResponder = useRef(
     PanResponder.create({
@@ -598,6 +656,8 @@ function LauncherScreen() {
             installedAppMap={installedAppMap}
             customAliases={config.customAliases}
             rationedSet={rationedSet}
+            appDailyLimits={config.appDailyLimits ?? {}}
+            groupDailyLimits={config.groupDailyLimits ?? {}}
             now={now}
             clock24h={config.clock24h}
             battery={battery}
@@ -621,6 +681,8 @@ function LauncherScreen() {
             installedAppMap={installedAppMap}
             customAliases={config.customAliases}
             rationedSet={rationedSet}
+            appDailyLimits={config.appDailyLimits ?? {}}
+            groupDailyLimits={config.groupDailyLimits ?? {}}
             now={now}
             clock24h={config.clock24h}
             battery={battery}
@@ -809,14 +871,16 @@ function LauncherScreen() {
         }}
       />
 
-      {/* High-Contrast Bauhaus Ration Pause Gate */}
+      {/* High-Contrast Bauhaus Ration Pause & Hard-Lock Gate */}
       <RationPauseOverlay
         visible={Boolean(pendingRation)}
         appLabel={pendingRation?.label ?? ''}
-        todayLaunchCount={
-          pendingRation
-            ? (rationSummary.todayByPackage[pendingRation.packageName] ?? 0)
-            : 0
+        todayLaunchCount={pendingRation?.used ?? 0}
+        dailyLimit={pendingRation?.limit}
+        isHardLocked={Boolean(pendingRation?.isHardLocked)}
+        lockReason={pendingRation?.lockReason}
+        resetInLabel={
+          pendingRation?.isHardLocked ? getTimeUntilLocalMidnight(now) : undefined
         }
         durationMs={config.pauseDurationMs}
         accent={accent}
@@ -830,6 +894,9 @@ function LauncherScreen() {
         target={actionTarget}
         groups={config.groups}
         isRationed={targetPkg ? rationedSet.has(targetPkg) : false}
+        appDailyLimit={
+          targetPkg ? config.appDailyLimits?.[targetPkg] : undefined
+        }
         isHidden={targetPkg ? hiddenSet.has(targetPkg) : false}
         palette={palette}
         accent={accent}
@@ -844,6 +911,7 @@ function LauncherScreen() {
         onRename={handleRename}
         onToggleHidden={handleToggleHidden}
         onToggleRation={handleToggleRation}
+        onSetAppDailyLimit={handleSetAppDailyLimit}
         onOpenAppInfo={(pkg) => void openAppInfo(pkg)}
       />
 
@@ -860,6 +928,19 @@ function LauncherScreen() {
             : -1
         }
         totalGroups={config.groups.length}
+        groupDailyLimit={
+          editingGroupId ? config.groupDailyLimits?.[editingGroupId] : undefined
+        }
+        groupTodayUsed={
+          editingGroupId
+            ? getGroupTodayCount(
+                config.groups.find((g) => g.id === editingGroupId) ?? {
+                  tiles: [],
+                },
+                rationSummary.todayByPackage,
+              )
+            : 0
+        }
         installedAppMap={installedAppMap}
         customAliases={config.customAliases}
         palette={palette}
@@ -868,6 +949,7 @@ function LauncherScreen() {
         fontsLoaded={fontsLoaded}
         onClose={() => setEditingGroupId(null)}
         onRenameGroup={handleRenameGroup}
+        onSetGroupDailyLimit={handleSetGroupDailyLimit}
         onMoveGroup={handleMoveGroup}
         onDeleteGroup={handleDeleteGroup}
         onResizeTile={handleResizeTile}

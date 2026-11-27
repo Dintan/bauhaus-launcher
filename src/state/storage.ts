@@ -23,6 +23,117 @@ export interface RationSummary {
   todayByPackage: Record<string, number>;
 }
 
+export interface QuotaEvaluation {
+  isLocked: boolean;
+  lockReason?: string;
+  used: number;
+  limit?: number;
+  shouldGate: boolean;
+  shouldTrackLaunch: boolean;
+}
+
+export function getTimeUntilLocalMidnight(now = new Date()): string {
+  const nextMidnight = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() + 1,
+    0,
+    0,
+    0,
+    0,
+  );
+  const diffMs = Math.max(0, nextMidnight.getTime() - now.getTime());
+  const totalMinutes = Math.ceil(diffMs / 60000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return `${String(hours).padStart(2, '0')}H ${String(minutes).padStart(2, '0')}M`;
+}
+
+export function getGroupTodayCount(
+  group: { tiles: Array<{ kind: string; packageName?: string }> },
+  todayByPackage: Record<string, number>,
+): number {
+  const seen = new Set<string>();
+  let total = 0;
+  for (const tile of group.tiles) {
+    if (tile.kind === 'app' && tile.packageName && !seen.has(tile.packageName)) {
+      seen.add(tile.packageName);
+      total += todayByPackage[tile.packageName] ?? 0;
+    }
+  }
+  return total;
+}
+
+export function evaluateLaunchQuota(
+  packageName: string,
+  config: LauncherConfig,
+  summary: RationSummary,
+): QuotaEvaluation {
+  const isRationed = config.rationedPackages.includes(packageName);
+  const appLimit = config.appDailyLimits?.[packageName];
+  const appUsed = summary.todayByPackage[packageName] ?? 0;
+
+  let lockedByGroup: { label: string; used: number; limit: number } | null =
+    null;
+  let hasGroupLimit = false;
+  let tightestGroup: { used: number; limit: number } | null = null;
+
+  const groupLimits = config.groupDailyLimits ?? {};
+  for (const group of config.groups) {
+    const limit = groupLimits[group.id];
+    if (limit === undefined) continue;
+    const containsApp = group.tiles.some(
+      (t) => t.kind === 'app' && t.packageName === packageName,
+    );
+    if (!containsApp) continue;
+
+    hasGroupLimit = true;
+    const used = getGroupTodayCount(group, summary.todayByPackage);
+    if (
+      !tightestGroup ||
+      limit - used < tightestGroup.limit - tightestGroup.used
+    ) {
+      tightestGroup = { used, limit };
+    }
+    if (used >= limit && !lockedByGroup) {
+      lockedByGroup = { label: group.indexLabel, used, limit };
+    }
+  }
+
+  if (appLimit !== undefined && appUsed >= appLimit) {
+    return {
+      isLocked: true,
+      lockReason: `APP CAP REACHED (${String(appUsed).padStart(2, '0')}/${String(appLimit).padStart(2, '0')})`,
+      used: appUsed,
+      limit: appLimit,
+      shouldGate: true,
+      shouldTrackLaunch: true,
+    };
+  }
+
+  if (lockedByGroup) {
+    return {
+      isLocked: true,
+      lockReason: `GROUP CAP: ${lockedByGroup.label} (${String(lockedByGroup.used).padStart(2, '0')}/${String(lockedByGroup.limit).padStart(2, '0')})`,
+      used: lockedByGroup.used,
+      limit: lockedByGroup.limit,
+      shouldGate: true,
+      shouldTrackLaunch: true,
+    };
+  }
+
+  const shouldTrackLaunch =
+    isRationed || appLimit !== undefined || hasGroupLimit;
+
+  return {
+    isLocked: false,
+    used: appLimit !== undefined ? appUsed : (tightestGroup?.used ?? appUsed),
+    limit: appLimit ?? tightestGroup?.limit,
+    shouldGate: isRationed,
+    shouldTrackLaunch,
+  };
+}
+
 export function getLocalDateKey(date = new Date()): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');

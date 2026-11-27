@@ -37,6 +37,8 @@ export interface LauncherConfig {
   groups: TileGroup[];
   hiddenPackages: string[];
   rationedPackages: string[];
+  appDailyLimits?: Record<string, number>;
+  groupDailyLimits?: Record<string, number>;
   customAliases: Record<string, string>;
 }
 
@@ -93,6 +95,8 @@ export const DEFAULT_LAUNCHER_CONFIG: LauncherConfig = {
   ],
   hiddenPackages: [],
   rationedPackages: [],
+  appDailyLimits: {},
+  groupDailyLimits: {},
   customAliases: {},
 };
 
@@ -276,6 +280,40 @@ export function validateLauncherConfig(
     input.rationedPackages,
   );
 
+  const parseLimitMap = (
+    field: string,
+    raw: unknown,
+  ): Record<string, number> => {
+    if (raw === undefined) return {};
+    if (!isRecord(raw)) {
+      errors.push(`Config "${field}" must be an object map if present.`);
+      return {};
+    }
+    const out: Record<string, number> = {};
+    for (const [key, val] of Object.entries(raw)) {
+      if (
+        !isNonEmptyString(key) ||
+        typeof val !== 'number' ||
+        !Number.isInteger(val) ||
+        val < 1 ||
+        val > 99
+      ) {
+        errors.push(
+          `Config "${field}[${key}]" must be an integer between 1 and 99.`,
+        );
+      } else {
+        out[key] = val;
+      }
+    }
+    return out;
+  };
+
+  const appDailyLimits = parseLimitMap('appDailyLimits', input.appDailyLimits);
+  const groupDailyLimits = parseLimitMap(
+    'groupDailyLimits',
+    input.groupDailyLimits,
+  );
+
   const customAliases: Record<string, string> = {};
   if (!isRecord(input.customAliases)) {
     errors.push('Config "customAliases" must be an object map.');
@@ -308,6 +346,8 @@ export function validateLauncherConfig(
       groups: parsedGroups,
       hiddenPackages,
       rationedPackages,
+      appDailyLimits,
+      groupDailyLimits,
       customAliases,
     },
   };
