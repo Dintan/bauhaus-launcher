@@ -1,3 +1,7 @@
+param(
+  [switch]$Universal
+)
+
 $ErrorActionPreference = "Stop"
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
@@ -15,42 +19,28 @@ $env:JAVA_HOME = $jdk
 $env:ANDROID_HOME = $sdk
 $env:Path = "$jdk\bin;$sdk\cmdline-tools\latest\bin;$sdk\platform-tools;$env:Path"
 
-# Use a temporary short drive letter (L:) so Windows ninja.exe stays well under the 260-char MAX_PATH limit
-$drive = "L:"
-if (Test-Path "$drive\") {
-  subst $drive /d | Out-Null
-}
-subst $drive $repoRoot
-
-try {
-  if (-not (Test-Path "$drive\android")) {
-    Push-Location "$drive\"
-    npx expo prebuild --platform android --clean --no-install
-    Pop-Location
-  }
-
-  $escapedSdk = $sdk -replace '\\','/'
-  Set-Content -Path "$drive\android\local.properties" -Value "sdk.dir=$escapedSdk"
-
-  # Clear any stale .cxx build metadata with long paths
-  if (Test-Path "$drive\android\app\.cxx") {
-    Remove-Item -Recurse -Force "$drive\android\app\.cxx"
-  }
-
-  Push-Location "$drive\android"
-  .\gradlew.bat assembleRelease
-  $exitCode = $LASTEXITCODE
+if (-not (Test-Path "$repoRoot\android")) {
+  Push-Location $repoRoot
+  npx expo prebuild --platform android --clean --no-install
   Pop-Location
-
-  if ($exitCode -ne 0) {
-    exit $exitCode
-  }
-
-  New-Item -ItemType Directory -Force -Path "$repoRoot\dist" | Out-Null
-  Copy-Item -Force "$drive\android\app\build\outputs\apk\release\app-release.apk" "$repoRoot\dist\bauhaus-launcher.apk"
-  Get-Item "$repoRoot\dist\bauhaus-launcher.apk" | Select-Object FullName, Length
-} finally {
-  if (Test-Path "$drive\") {
-    subst $drive /d | Out-Null
-  }
 }
+
+$escapedSdk = $sdk -replace '\\','/'
+Set-Content -Path "$repoRoot\android\local.properties" -Value "sdk.dir=$escapedSdk"
+
+Push-Location "$repoRoot\android"
+$gradleArgs = @("assembleRelease")
+if (-not $Universal) {
+  $gradleArgs += "-PreactNativeArchitectures=arm64-v8a"
+}
+& .\gradlew.bat @gradleArgs
+$exitCode = $LASTEXITCODE
+Pop-Location
+
+if ($exitCode -ne 0) {
+  exit $exitCode
+}
+
+New-Item -ItemType Directory -Force -Path "$repoRoot\dist" | Out-Null
+Copy-Item -Force "$repoRoot\android\app\build\outputs\apk\release\app-release.apk" "$repoRoot\dist\bauhaus-launcher.apk"
+Get-Item "$repoRoot\dist\bauhaus-launcher.apk" | Select-Object FullName, Length

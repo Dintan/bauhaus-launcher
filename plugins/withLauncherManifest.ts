@@ -2,6 +2,7 @@ import {
   AndroidConfig,
   type ConfigPlugin,
   withAndroidManifest,
+  withAppBuildGradle,
 } from 'expo/config-plugins';
 
 const QUERY_ALL_PACKAGES_PERMISSION = 'android.permission.QUERY_ALL_PACKAGES';
@@ -62,4 +63,27 @@ const withLauncherManifest: ConfigPlugin = (config) => {
   });
 };
 
-export default withLauncherManifest;
+const withWindowsShortCmakePaths: ConfigPlugin = (config) => {
+  return withAppBuildGradle(config, (modConfig) => {
+    if (
+      modConfig.modResults.language === 'groovy' &&
+      !modConfig.modResults.contents.includes('CMAKE_OBJECT_PATH_MAX')
+    ) {
+      modConfig.modResults.contents = modConfig.modResults.contents.replace(
+        /defaultConfig\s*\{/,
+        `defaultConfig {\n        externalNativeBuild {\n            cmake {\n                arguments "-DCMAKE_OBJECT_PATH_MAX=230"\n            }\n        }`,
+      );
+      modConfig.modResults.contents = modConfig.modResults.contents.replace(
+        /android\s*\{/,
+        `android {\n    if (org.gradle.internal.os.OperatingSystem.current().isWindows()) {\n        externalNativeBuild {\n            cmake {\n                buildStagingDirectory = file("C:/cx")\n            }\n        }\n    }`,
+      );
+    }
+    return modConfig;
+  });
+};
+
+const withLauncherPlugin: ConfigPlugin = (config) => {
+  return withWindowsShortCmakePaths(withLauncherManifest(config));
+};
+
+export default withLauncherPlugin;
